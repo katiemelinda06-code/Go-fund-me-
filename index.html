@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Katie Melinda Fundraiser</title>
+<script src="https://js.paystack.co/v1/inline.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body { margin:0;font-family:'Roboto',sans-serif;background:#f7f8fa;color:#333; }
+header { display:flex;justify-content:space-between;align-items:center;padding:15px;background:#ff5a5f;color:white;position:sticky;top:0; }
+header h1 { font-size:20px;font-weight:700; }
+header button { background:white;color:#ff5a5f;border:none;border-radius:5px;padding:8px 12px;font-weight:bold;cursor:pointer; }
+.hero { background:#ff8686;text-align:center;padding:80px 15px;color:white;}
+.hero h2{font-size:28px;margin-bottom:8px;}
+.hero p{font-size:16px;}
+#campaigns{display:grid;grid-template-columns:1fr;gap:15px;padding:20px;}
+.card{background:white;border-radius:12px;box-shadow:0 5px 15px rgba(0,0,0,0.1);overflow:hidden;display:flex;flex-direction:column;}
+.card img{width:100%;height:160px;object-fit:cover;}
+.card-content{padding:15px;}
+.card-content h3{margin:0 0 5px;font-size:18px;}
+.card-content p{font-size:14px;color:#555;margin:2px 0;}
+.progress{height:10px;background:#e0e0e0;border-radius:20px;margin:8px 0;overflow:hidden;}
+.progress-bar{height:100%;background:#ff5a5f;width:0%;transition:width 0.5s;}
+.card button{background:#ff5a5f;color:white;border:none;border-radius:5px;padding:8px 0;cursor:pointer;font-weight:bold;width:100%;margin-top:8px;}
+.form-container {display:none;background:white;padding:15px;border-radius:12px;margin:20px;}
+input, textarea {width:100%;padding:10px;margin:6px 0;border-radius:6px;border:1px solid #ccc;font-size:14px;}
+.form-container button {width:100%;margin-top:8px;}
+</style>
+</head>
+<body>
+
+<header>
+<h1>Katie Melinda Fundraiser</h1>
+<button onclick="toggleForm()">+ New Campaign</button>
+</header>
+
+<section class="hero">
+<h2>Support Katie Melinda</h2>
+<p>Every donation counts. Help us reach the goal!</p>
+</section>
+
+<div class="form-container" id="campaignForm">
+<h3>Create New Campaign</h3>
+<input id="newTitle" placeholder="Campaign Title">
+<input id="newGoal" placeholder="Goal Amount in $" type="number">
+<textarea id="newDescription" placeholder="Description"></textarea>
+<input id="newImage" placeholder="Image URL">
+<button onclick="createCampaign()">Add Campaign</button>
+</div>
+
+<div id="campaigns"></div>
+
+<script>
+// Add your Paystack public key here
+const PAYSTACK_KEY = "pk_live_yourpublickey123456";
+
+// Campaign list
+let campaigns = [
+    {id:1,title:"Safe Katie",description:"Medical support for Katie",goal:5000,raised:2500,image:"https://images.unsplash.com/photo-1606813905691-d8c946b2f69b?auto=format&fit=crop&w=800&q=80"},
+    {id:2,title:"Support Katie Education",description:"Help fund Katie's schooling",goal:3000,raised:1200,image:"https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=800&q=80"}
+];
+
+function toggleForm() {
+    const form = document.getElementById("campaignForm");
+    form.style.display = form.style.display === "block" ? "none" : "block";
+}
+
+function createCampaign() {
+    const title = document.getElementById("newTitle").value;
+    const goal = Number(document.getElementById("newGoal").value);
+    const description = document.getElementById("newDescription").value;
+    const image = document.getElementById("newImage").value || "https://via.placeholder.com/400x160";
+
+    if(!title || !goal || !description) return alert("Fill all fields");
+
+    campaigns.push({id:Date.now(), title, goal, description, raised:0, image});
+    renderCampaigns();
+    toggleForm();
+}
+
+function donate(campaignId) {
+    let amount = Number(prompt("Enter donation amount in $"));
+    let email = prompt("Enter your email");
+    if(!amount || !email) return alert("Enter valid email and amount");
+
+    const handler = PaystackPop.setup({
+        key: PAYSTACK_KEY,
+        email: email,
+        amount: amount * 100,
+        currency: "USD",
+        callback: function(response){
+            alert("Payment successful! Ref: " + response.reference);
+            let campaign = campaigns.find(c=>c.id===campaignId);
+            if(campaign) campaign.raised += amount;
+            renderCampaigns();
+        },
+        onClose: function(){
+            alert("Transaction cancelled");
+        }
+    });
+    handler.openIframe();
+}
+
+// Withdraw button opens Paystack transfer page safely
+function withdraw(campaignId){
+    const campaign = campaigns.find(c=>c.id===campaignId);
+    if(!campaign) return;
+
+    alert(`Total raised: $${campaign.raised}\n\nTo withdraw, log in to your Paystack account and transfer to your bank.`);
+
+    // Open Paystack dashboard (don’t expose secret key)
+    window.open("https://dashboard.paystack.com/transfer", "_blank");
+}
+
+function renderCampaigns() {
+    const container = document.getElementById("campaigns");
+    container.innerHTML = "";
+    campaigns.forEach(c=>{
+        const percent = Math.min((c.raised/c.goal)*100,100);
+        container.innerHTML += `
+        <div class="card">
+            <img src="${c.image}" alt="${c.title}">
+            <div class="card-content">
+                <h3>${c.title}</h3>
+                <p>${c.description}</p>
+                <p><b>$${c.raised}</b> raised of $${c.goal}</p>
+                <div class="progress"><div class="progress-bar" style="width:${percent}%"></div></div>
+                <button onclick="donate(${c.id})">Donate</button>
+                <button onclick="withdraw(${c.id})">Withdraw</button>
+            </div>
+        </div>
+        `;
+    });
+}
+
+renderCampaigns();
+</script>
+
+</body>
+</html>
